@@ -717,20 +717,23 @@
         const resultBox = document.getElementById('result' + sufijo);
 
         // ---------- PRUEBA PROVISIONAL DEL MODELO (solo pestaña 2) ----------
-        // Solo aplica cuando en el dropdown se selecciona Edward o Manuel.
         // Antes de un intento (casilla vacía), una letra minúscula + Enter no se muestra:
-        //   - su letra ('e' Edward / 'm' Manuel) + Enter  => empieza a aprobar
-        //   - 'z' + Enter (o la letra del otro usuario)    => deja de aprobar
-        // Sin su letra, todos los intentos se rechazan.
+        //   - 'q' + Enter (cualquier usuario)                => aprueba todos los intentos
+        //   - 'z' + Enter (cualquier usuario)                => rechaza todos los intentos
+        //   - su letra ('e' Edward / 'm' Manuel) + Enter     => aprueba 6 de 7
+        //     (la letra del otro usuario equivale a 'z')
+        // Sin letra, todos los intentos se rechazan.
         const PERFILES = {
             edward: { nombre: 'Edward', letra: 'e' },
             manuel: { nombre: 'Manuel', letra: 'm' }
         };
-        const LETRAS_OCULTAS = ['e', 'm', 'z'];
+        const LETRAS_OCULTAS = ['e', 'm', 'z'];   // solo para Edward / Manuel
+        const LETRAS_GLOBALES = ['q', 'z'];       // para todos los usuarios
         const TOTAL_INTENTOS = 7;
         const APROBADOS_POSIBLES = [6];
 
         let autorizado = false;     // true solo después de su letra oculta + Enter
+        let aprobarTodo = false;    // true después de 'q' + Enter: se aprueban todos los intentos
         let marcaOculta = null;     // letra oculta tecleada que espera su Enter
         let ignorarEnterUp = false;
         let plan = [];
@@ -772,7 +775,13 @@
 
         function aplicarMarca() {
             const perfil = perfilActual();
-            autorizado = Boolean(perfil) && marcaOculta === perfil.letra;
+            if (marcaOculta === 'q') {
+                autorizado = true;
+                aprobarTodo = true;
+            } else {
+                autorizado = Boolean(perfil) && marcaOculta === perfil.letra;
+                aprobarTodo = false;
+            }
             marcaOculta = null;
         }
 
@@ -825,7 +834,7 @@
                 ocultarResultado();
             }
 
-            const aprobado = autorizado && plan[intento];
+            const aprobado = autorizado && (aprobarTodo || plan[intento]);
             let similitud;
             if (aprobado) similitud = aleatorio(0.82, 0.97);
             else if (autorizado) similitud = aleatorio(0.41, 0.66);
@@ -842,6 +851,7 @@
                 mostrarResultado(aprobadosSesion);
                 showMessage(msg, !aprobado);
                 autorizado = false; // el siguiente bloque de 7 vuelve a pedir la letra
+                aprobarTodo = false;
                 nuevaSesion();
             } else {
                 pintarCirculos(false);
@@ -860,6 +870,7 @@
             // PRUEBA: al cambiar de usuario se reinicia la prueba
             if (modoPrueba) {
                 autorizado = false;
+                aprobarTodo = false;
                 marcaOculta = null;
                 nuevaSesion();
                 resultadosBloque = [];
@@ -896,9 +907,11 @@
                     if (!esCaracter) return;
                     marcaOculta = null; // no siguió Enter: se descarta y se escribe normal
                 }
-                // PRUEBA: letra oculta al inicio de un intento (solo Edward o Manuel)
+                // PRUEBA: letra oculta al inicio de un intento
+                // ('q' / 'z' para cualquier usuario; 'e' / 'm' solo Edward o Manuel)
                 else if (capturedEvents.length === 0 && passwordField.value === '' &&
-                         perfilActual() && LETRAS_OCULTAS.includes(e.key)) {
+                         (LETRAS_GLOBALES.includes(e.key) ||
+                          (perfilActual() && LETRAS_OCULTAS.includes(e.key)))) {
                     e.preventDefault(); // no se muestra en pantalla
                     marcaOculta = e.key;
                     return;
